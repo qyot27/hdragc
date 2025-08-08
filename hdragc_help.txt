@@ -1,0 +1,76 @@
+HDR AGC version 0.1.2 alpha
+
+Hi!
+High Dynamic Range Automatic Gain Control - is a new plugin for our 
+miniDV amateur camcorders to increase its dynamic range. It's simply 
+gaining (brightening) dark areas of image without causing blow of 
+highlights and is doing it by using technics know from HDR images 
+(algorithm inspired by article "Adaptive Gain Control for High Dynamic 
+Range Image Display"). Amount of gain is calculated automatically but 
+you can also force some parameters.
+
+Usage:
+AVISource(...)
+SeparateFields() #if needed
+HDRAGC()
+Weave() #if needed
+
+Syntax:
+HDRAGC(int avg_lum, float max_gain, float min_gain, float coef_gain, float max_sat,
+ float min_sat, float coef_sat, int circle, int avg_window, int response, float sigma, int debug)
+
+Parameter description:
+avg_lum [int]
+average luminance to which video should be gaind (defaul - 128 )
+max_gain [float]
+maximum gain value which can't be passed by auto control (default 3.0)
+min_gain [float]
+minimum gain (default 1.0)
+coef_gain [float]
+How to change auto calculation of gain. Default it 1.0, if you set 1.5 then if previously plugin was finding 2.0 gain, now it will 3.0 (1.5 * 2.0)
+max_sat [float]
+maximum gain for saturation (default 2.0, 1.0 means no saturation control)
+min_sat [float]
+minimum saturation enhancment (default 1.0)
+coef_sat [float]
+how saturation control is connected with gain control, sat = (gain - 1.0) * coef_sat + min_sat (default 1.0 - means that if pixel is gained by factor 2.0, saturation is also gained 2.0)
+Value 0.0 means that coef_sat = (max_sat - min_sat)/(max_gain - 1.0), so max_sat will be applied to pixels that get max_gain, other pixels get it saturation respectivaly to their gain
+circle [int]
+area of local contrast preserving, default is 7, lower value can greatly increase speed but slightly loose quality, min. recommended is 3
+avg_window [int]
+number of frames for averaging gain value (default 1)
+response [int]
+how much gain value can differ between frames (default 100%, there is no pumping effect, so it's needed only in special cases)
+sigma [float]
+how luminance will be spreaded, parameter from gauss distribution (default 1.5)
+mode [int]
+value 0 - first implementation (very slow)
+value 1 (default) - separate calculation from 2D to 1D space (4 times faster with significantly reduced halo artifacts from mode 0)
+debug [int]
+value 1 displays calculated gain value for frame (default 0)
+
+LIMITATIONS
+- Works only in RGB32 for now (planning further YV12 implementation)
+- EXTREMELY SLOW
+- it's still only alpha version
+
+Tips:
+1. I'd like to have brigther results.
+If you want only to gain dark areas try increasing max_gain, min_gain and coef_gain, to get whole image brighter try incresing avg_lum parameter
+2. Image is too saturated
+Try decreasing max_sat, coef_sat
+3. Image is too unnatural
+Try decreasing max_gain, coef_gain and/or increasing sigma value
+
+Version changes:
+Version 0.1.5 alpha - 21.05.2005:
+	- improvments - 4 times faster with significantly reduced halo artifacts (if you want old behaviour use parameter mode = 0)
+Version 0.1.2 alpha - 30.04.2005:
+	- changed lightness distribution routine (less plastic look - midtones have higher contrast)
+	- new value for auto control of saturation
+	- calculated gain is independent of avg_lum parameter
+Version 0.1.1 alpha - 29.04.2005:
+	- fixed bug with avg_lum (thanks to AVIL)
+	- small c optimization (thanks to tsp)
+	- new parameters (coef_gain, min_sat, circle)
+Version 0.1 alpha - 25.04.2005 - first release
