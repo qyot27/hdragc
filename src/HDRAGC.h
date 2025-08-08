@@ -19,8 +19,13 @@
 #ifndef __AGC_ANALYSE__
 #define __AGC_ANALYSE__
 
-#include "windows.h"
-#include "..\src\core\avisynth.h"
+#ifdef AVS_WINDOWS
+#include <windows.h>
+#else
+#include <avs/posix.h>
+#endif
+
+#include <avisynth.h>
 
 class HDRAGC : public GenericVideoFilter {
 protected:
@@ -82,7 +87,9 @@ class Antialiaser
 public:
   Antialiaser(int width, int height, const char fontname[], int size);
   virtual ~Antialiaser();
+#ifdef AVS_WINDOWS
   HDC GetDC();
+#endif
   
   void Apply(const VideoInfo& vi, PVideoFrame* frame, int pitch, int textcolor, int halocolor);
   void ApplyYV12(BYTE* buf, int pitch, int textcolor, int halocolor, int UVpitch,BYTE* bufV,BYTE* bufU);
@@ -92,11 +99,15 @@ public:
 
 private:
   const int w, h;
+#ifdef AVS_WINDOWS
   HDC hdcAntialias;
   HBITMAP hbmAntialias;
+#endif
   void* lpAntialiasBits;
+#ifdef AVS_WINDOWS
   HFONT hfontDefault;
   HBITMAP hbmDefault;
+#endif
   char* alpha_bits;
   bool dirty;
 

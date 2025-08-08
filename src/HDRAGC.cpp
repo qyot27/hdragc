@@ -19,17 +19,15 @@
 #include "HDRAGC.h"
 #include <math.h>
 #include <stdio.h>
-#include "../src/convert/convert.h"
 
-_PixelClip PixelClip;
-
-int round(float val){
+int spec_round(float val){
     int round = (int) val;
     if ((int)(val - 0.5f) == round)
         round++;
     return round;
 }
 
+#ifdef AVS_WINDOWS
 void ApplyMessage( PVideoFrame* frame, const VideoInfo& vi, const char* message, int size, 
                    int textcolor, int halocolor, int bgcolor, IScriptEnvironment* env ) 
 {
@@ -53,10 +51,7 @@ inline static HFONT LoadFont(const char name[], int size, bool bold, bool italic
                      italic, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                      CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, FF_DONTCARE | DEFAULT_PITCH, name );
 }
-
-inline char* MyStrdup(const char* s) {
-  return lstrcpy(new char[(lstrlen(s)+1)], s);
-}
+#endif // AVS_WINDOWS
 
 AVSValue GetGain(PClip _child, PClip _dark_clip, void* user_data,IScriptEnvironment* env )
 {
@@ -428,7 +423,7 @@ PVideoFrame __stdcall HDRAGC::GetFrame(int n, IScriptEnvironment* env)
         int after = 0;
         for (h = 0; h < src_height;h++) {       // Loop from bottom line to top line.
             for (w = 0; w < src_width/4; w++) {    // and from leftmost pixel to rightmost one. 
-                float gain = YLUT[round(y_local[h][w])] / y_local[h][w];
+                float gain = YLUT[spec_round(y_local[h][w])] / y_local[h][w];
                 if (gain < 1.0f)
                     gain = 1.0f;
                 else if (gain > curr_max_gain)
@@ -459,11 +454,13 @@ PVideoFrame __stdcall HDRAGC::GetFrame(int n, IScriptEnvironment* env)
             dstp = dstp + dst_pitch; // Add the pitch to the destination pointer.
         }
 
+#ifdef AVS_WINDOWS
         if (verbose != 0){
             char text[256];
             sprintf(text,"%f", curr_max_gain);
             ApplyMessage(&dst, vi, text, vi.width/4, 0xa0a0a0,0,0 , env );
         }
+#endif
     }
 
     return dst;
@@ -533,6 +530,7 @@ extern "C" __declspec(dllexport) const char* __stdcall AvisynthPluginInit2(IScri
 Antialiaser::Antialiaser(int width, int height, const char fontname[], int size)
  : w(width), h(height)
 {
+#ifdef AVS_WINDOWS
   struct {
     BITMAPINFOHEADER bih;
     RGBQUAD clr[2];
@@ -571,22 +569,24 @@ Antialiaser::Antialiaser(int width, int height, const char fontname[], int size)
   alpha_bits = new char[width*height*2];
 
   dirty = true;
+#endif
 }
 
-
 Antialiaser::~Antialiaser() {
+#ifdef AVS_WINDOWS
   DeleteObject(SelectObject(hdcAntialias, hbmDefault));
   DeleteObject(SelectObject(hdcAntialias, hfontDefault));
   DeleteDC(hdcAntialias);
+#endif
   delete[] alpha_bits;
 }
 
-
+#ifdef AVS_WINDOWS
 HDC Antialiaser::GetDC() {
   dirty = true;
   return hdcAntialias;
 }
-
+#endif
 
 void Antialiaser::Apply( const VideoInfo& vi, PVideoFrame* frame, int pitch, int textcolor, 
                          int halocolor ) 
@@ -601,7 +601,7 @@ void Antialiaser::Apply( const VideoInfo& vi, PVideoFrame* frame, int pitch, int
     ApplyYV12((*frame)->GetWritePtr(), pitch, textcolor, halocolor, (*frame)->GetPitch(PLANAR_U),(*frame)->GetWritePtr(PLANAR_U),(*frame)->GetWritePtr(PLANAR_V));
 }
 
-void Antialiaser::ApplyYV12(BYTE* buf, int pitch, int textcolor, int halocolor, int pitchUV, BYTE* bufU, BYTE* bufV) {
+void Antialiaser::ApplyYV12(unsigned char* buf, int pitch, int textcolor, int halocolor, int pitchUV, unsigned char* bufU, unsigned char* bufV) {
   if (dirty) GetAlphaRect();
   int Ytext = ((textcolor>>16)&255), Utext = ((textcolor>>8)&255), Vtext = (textcolor&255);
   int Yhalo = ((halocolor>>16)&255), Uhalo = ((halocolor>>8)&255), Vhalo = (halocolor&255);
@@ -612,7 +612,7 @@ void Antialiaser::ApplyYV12(BYTE* buf, int pitch, int textcolor, int halocolor, 
   for (int y=0; y<h_half; y++) {
     for (int x=0; x<w; x+=2) {
       int x2 = x<<1;  // Supersampled (alpha) x position.
-      if (*(__int32*)&alpha[x2] || *(__int32*)&alpha[x2+w2]) {
+      if (*(int32_t*)&alpha[x2] || *(int32_t*)&alpha[x2+w2]) {
         buf[x+0] = (buf[x+0] * (64-alpha[x2+0]-alpha[x2+1]) + Ytext * alpha[x2+0] + Yhalo * alpha[x2+1]) >> 6;
         buf[x+1] = (buf[x+1] * (64-alpha[x2+2]-alpha[x2+3]) + Ytext * alpha[x2+2] + Yhalo * alpha[x2+3]) >> 6;
 
@@ -634,14 +634,14 @@ void Antialiaser::ApplyYV12(BYTE* buf, int pitch, int textcolor, int halocolor, 
 }
 
 
-void Antialiaser::ApplyYUY2(BYTE* buf, int pitch, int textcolor, int halocolor) {
+void Antialiaser::ApplyYUY2(unsigned char* buf, int pitch, int textcolor, int halocolor) {
   if (dirty) GetAlphaRect();
   int Ytext = ((textcolor>>16)&255), Utext = ((textcolor>>8)&255), Vtext = (textcolor&255);
   int Yhalo = ((halocolor>>16)&255), Uhalo = ((halocolor>>8)&255), Vhalo = (halocolor&255);
   char* alpha = alpha_bits;
   for (int y=h; y>0; --y) {
     for (int x=0; x<w; x+=2) {
-      if (*(__int32*)&alpha[x*2]) {
+      if (*(int32_t*)&alpha[x*2]) {
         buf[x*2+0] = (buf[x*2+0] * (64-alpha[x*2+0]-alpha[x*2+1]) + Ytext * alpha[x*2+0] + Yhalo * alpha[x*2+1]) >> 6;
         buf[x*2+2] = (buf[x*2+2] * (64-alpha[x*2+2]-alpha[x*2+3]) + Ytext * alpha[x*2+2] + Yhalo * alpha[x*2+3]) >> 6;
         int auv1 = alpha[x*2]+alpha[x*2+2];
@@ -656,7 +656,7 @@ void Antialiaser::ApplyYUY2(BYTE* buf, int pitch, int textcolor, int halocolor) 
 }
 
 
-void Antialiaser::ApplyRGB24(BYTE* buf, int pitch, int textcolor, int halocolor) {
+void Antialiaser::ApplyRGB24(unsigned char* buf, int pitch, int textcolor, int halocolor) {
   if (dirty) GetAlphaRect();
   int Rtext = ((textcolor>>16)&255), Gtext = ((textcolor>>8)&255), Btext = (textcolor&255);
   int Rhalo = ((halocolor>>16)&255), Ghalo = ((halocolor>>8)&255), Bhalo = (halocolor&255);
@@ -677,7 +677,7 @@ void Antialiaser::ApplyRGB24(BYTE* buf, int pitch, int textcolor, int halocolor)
 }
 
 
-void Antialiaser::ApplyRGB32(BYTE* buf, int pitch, int textcolor, int halocolor) {
+void Antialiaser::ApplyRGB32(unsigned char* buf, int pitch, int textcolor, int halocolor) {
   if (dirty) GetAlphaRect();
   int Rtext = ((textcolor>>16)&255), Gtext = ((textcolor>>8)&255), Btext = (textcolor&255);
   int Rhalo = ((halocolor>>16)&255), Ghalo = ((halocolor>>8)&255), Bhalo = (halocolor&255);
@@ -702,7 +702,7 @@ void Antialiaser::GetAlphaRect() {
 
   dirty = false;
 
-  static BYTE bitcnt[256],    // bit count
+  static unsigned char bitcnt[256],    // bit count
               bitexl[256],    // expand to left bit
               bitexr[256];    // expand to right bit
   static bool fInited = false;
@@ -711,7 +711,7 @@ void Antialiaser::GetAlphaRect() {
     int i;
 
     for(i=0; i<256; i++) {
-      BYTE b=0, l=0, r=0;
+      unsigned char b=0, l=0, r=0;
 
       if (i&  1) { b=1; l|=0x01; r|=0xFF; }
       if (i&  2) { ++b; l|=0x03; r|=0xFE; }
@@ -734,16 +734,16 @@ void Antialiaser::GetAlphaRect() {
 
   char* dst = alpha_bits;
   for (int y=0; y<h; ++y) {
-    BYTE* src = (BYTE*)lpAntialiasBits + ((h-y-1)*8 + 20) * srcpitch + 2;
+    unsigned char* src = (unsigned char*)lpAntialiasBits + ((h-y-1)*8 + 20) * srcpitch + 2;
     int wt = w;
     do {
       int alpha1, alpha2;
       int i;
-      BYTE bmasks[8], tmasks[8];
+      unsigned char bmasks[8], tmasks[8];
 
       alpha1 = alpha2 = 0;
 
-/*      BYTE tmp = 0;
+      unsigned char tmp = 0;
       for (i=0; i<8; i++) {
         tmp |= src[srcpitch*i];
         tmp |= src[srcpitch*i-1];
@@ -755,8 +755,9 @@ void Antialiaser::GetAlphaRect() {
         tmp |= src[srcpitch*(8+i)-1];
         tmp |= src[srcpitch*(8+i)+1];
       }
-*/
-      DWORD tmp;
+
+#if 0
+      unsigned int tmp;
       __asm {           // test if the whole area isn't just plain black
         mov edx, srcpitch
         mov esi, src
@@ -816,15 +817,16 @@ void Antialiaser::GetAlphaRect() {
         and eax, 0x00ffffff
         mov tmp, eax
       }
+#endif
 
       if (tmp != 0) {     // quick exit in a common case
         for (i=0; i<8; i++)
           alpha1 += bitcnt[src[srcpitch*i]];
 
-        BYTE cenmask = 0, mask1, mask2;
+        unsigned char cenmask = 0, mask1, mask2;
 
         for(i=0; i<=8; i++) {
-          cenmask |= (BYTE)(((long)-src[srcpitch*i  ])>>31);
+          cenmask |= (unsigned char)(((long)-src[srcpitch*i  ])>>31);
           cenmask |= bitexl[src[srcpitch*i-1]];
           cenmask |= bitexr[src[srcpitch*i+1]];
         }
@@ -832,10 +834,10 @@ void Antialiaser::GetAlphaRect() {
         mask1 = mask2 = cenmask;
 
         for(i=0; i<8; i++) {
-          mask1 |= (BYTE)(((long)-src[srcpitch*(-i)])>>31);
+          mask1 |= (unsigned char)(((long)-src[srcpitch*(-i)])>>31);
           mask1 |= bitexl[src[srcpitch*(-8+i)-1]];
           mask1 |= bitexr[src[srcpitch*(-8+1)+1]];
-          mask2 |= (BYTE)(((long)-src[srcpitch*(8+i)])>>31);
+          mask2 |= (unsigned char)(((long)-src[srcpitch*(8+i)])>>31);
           mask2 |= bitexl[src[srcpitch*(8+i)-1]];
           mask2 |= bitexr[src[srcpitch*(8+i)+1]];
 
