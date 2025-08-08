@@ -24,54 +24,54 @@
 
 class HDRAGC : public GenericVideoFilter {
 protected:
-	int max_lum;
-	int avg_lum;
-	float max_gain;
-	float min_gain;
-	float coef_gain;
-	float max_sat;
-	float min_sat;
-	float coef_sat;
-	int avg_window;
-	int response;
-	float sigma;
-	int verbose;
-	int mode;
+    int max_lum;
+    int avg_lum;
+    float max_gain;
+    float min_gain;
+    float coef_gain;
+    float max_sat;
+    float min_sat;
+    float coef_sat;
+    int avg_window;
+    int response;
+    float sigma;
+    int verbose;
+    int mode;
 
-	float* prev_gain;
+    float* prev_gain;
 
-	float last_gain;
-	int index;
+    float last_gain;
+    int index;
 
-	int gain;
-	unsigned int hist[256];
-	float gauss[256];
-	float weights[256][256];
-	int src_width;
-	int src_height;
-	int pixels;
-	int** y_lum;
-	float** y_local;
-	int** R;
-	int** G;
-	int** B;
-	int circle;
-	int** circleMat;
+    int gain;
+    unsigned int hist[256];
+    float gauss[256];
+    float weights[256][256];
+    int src_width;
+    int src_height;
+    int pixels;
+    int** y_lum;
+    float** y_local;
+    int** R;
+    int** G;
+    int** B;
+    int circle;
+    int** circleMat;
 
-	float* a;
-	float* b;
-	float* c;
-	float* d;
-	float* e;
-	float* f;
+    float* a;
+    float* b;
+    float* c;
+    float* d;
+    float* e;
+    float* f;
 public :
 
-	HDRAGC(PClip _child, int avg_lum, float max_gain, float min_gain, float coef_gain, float max_sat, float min_sat, float coef_sat, int circle,
-				int avg_window, int response, float sigma, int verbose, int mode, IScriptEnvironment* env);
-	~HDRAGC();
+    HDRAGC(PClip _child, int avg_lum, float max_gain, float min_gain, float coef_gain, float max_sat, float min_sat, float coef_sat, int circle,
+                int avg_window, int response, float sigma, int verbose, int mode, IScriptEnvironment* env);
+    ~HDRAGC();
 
-	PVideoFrame __stdcall GetFrame(int n, IScriptEnvironment* env);
-	float AvgGain();
+    PVideoFrame __stdcall GetFrame(int n, IScriptEnvironment* env);
+    float AvgGain();
 };
 
 class Antialiaser 
